@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Base64 Encoder / Decoder</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3f;
+    --accent: #7c6aff;
+    --accent2: #ff6a9b;
+    --text: #e8e8f0;
+    --muted: #6868a0;
+    --success: #4fffb0;
+    --mono: 'Space Mono', monospace;
+    --display: 'Syne', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 2rem 1rem 4rem;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(124,106,255,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,255,0.05) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glow blobs */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px;
+    right: -200px;
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(124,106,255,0.12) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .blob2 {
+    position: fixed;
+    bottom: -200px;
+    left: -100px;
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle, rgba(255,106,155,0.08) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 820px;
+    position: relative;
+    z-index: 1;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+
+  .logo-tag {
+    display: inline-block;
+    background: rgba(124,106,255,0.15);
+    border: 1px solid rgba(124,106,255,0.3);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 0.3rem 0.8rem;
+    border-radius: 100px;
+    margin-bottom: 1.2rem;
+  }
+
+  h1 {
+    font-family: var(--display);
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #fff 30%, var(--accent) 70%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1.1;
+    margin-bottom: 0.75rem;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.85rem;
+    letter-spacing: 0.05em;
+  }
+
+  /* Mode toggle */
+  .mode-toggle {
+    display: flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 4px;
+    margin: 0 auto 2rem;
+    width: fit-content;
+    gap: 4px;
+  }
+
+  .mode-btn {
+    padding: 0.6rem 1.8rem;
+    border: none;
+    background: none;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .mode-btn.active {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 0 20px rgba(124,106,255,0.4);
+  }
+
+  .mode-btn:not(.active):hover {
+    color: var(--text);
+    background: var(--surface2);
+  }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    overflow: hidden;
+    margin-bottom: 1.2rem;
+    transition: border-color 0.3s;
+  }
+
+  .card:focus-within {
+    border-color: rgba(124,106,255,0.4);
+  }
+
+  .card-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.9rem 1.2rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .card-label span {
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .card-label .char-count {
+    font-size: 0.65rem;
+    color: var(--border);
+    transition: color 0.2s;
+  }
+
+  .card:focus-within .card-label .char-count {
+    color: var(--muted);
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 160px;
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: vertical;
+    padding: 1.2rem;
+    font-family: var(--mono);
+    font-size: 0.88rem;
+    line-height: 1.7;
+    color: var(--text);
+    caret-color: var(--accent);
+  }
+
+  textarea::placeholder {
+    color: var(--border);
+  }
+
+  /* Action row */
+  .action-row {
+    display: flex;
+    gap: 0.8rem;
+    margin-bottom: 1.2rem;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    flex: 1;
+    min-width: 120px;
+    padding: 0.85rem 1.2rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .btn:hover {
+    background: var(--surface2);
+    border-color: var(--accent);
+    transform: translateY(-1px);
+  }
+
+  .btn:active { transform: translateY(0); }
+
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(124,106,255,0.35);
+    flex: 2;
+  }
+
+  .btn-primary:hover {
+    background: #9177ff;
+    border-color: #9177ff;
+    box-shadow: 0 6px 28px rgba(124,106,255,0.5);
+  }
+
+  .btn-danger {
+    color: var(--accent2);
+    border-color: rgba(255,106,155,0.2);
+  }
+
+  .btn-danger:hover {
+    background: rgba(255,106,155,0.08);
+    border-color: var(--accent2);
+  }
+
+  .btn-paste {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(124,106,255,0.35);
+    flex: 2;
+  }
+
+  .btn-paste:hover {
+    background: #9177ff;
+    border-color: #9177ff;
+    box-shadow: 0 6px 28px rgba(124,106,255,0.5);
+  }
+
+  .btn-paste.pasted {
+    background: var(--success);
+    border-color: var(--success);
+    color: #0a0a0f;
+    box-shadow: 0 4px 20px rgba(79,255,176,0.35);
+  }
+
+  /* Output card */
+  .output-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    overflow: hidden;
+    animation: slideIn 0.3s ease both;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .output-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.9rem 1.2rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .output-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .copy-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.8rem;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .copy-btn:hover {
+    border-color: var(--success);
+    color: var(--success);
+  }
+
+  .copy-btn.copied {
+    border-color: var(--success);
+    color: var(--success);
+    background: rgba(79,255,176,0.08);
+  }
+
+  .output-text {
+    padding: 1.2rem;
+    font-family: var(--mono);
+    font-size: 0.88rem;
+    line-height: 1.7;
+    color: var(--text);
+    word-break: break-all;
+    min-height: 80px;
+    white-space: pre-wrap;
+  }
+
+  /* Error state */
+  .error-card {
+    background: rgba(255,106,155,0.06);
+    border: 1px solid rgba(255,106,155,0.3);
+    border-radius: 12px;
+    padding: 1rem 1.2rem;
+    font-size: 0.8rem;
+    color: var(--accent2);
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    animation: slideIn 0.2s ease;
+  }
+
+  /* Stats strip */
+  .stats {
+    display: flex;
+    gap: 1.5rem;
+    padding: 0.8rem 1.2rem;
+    border-top: 1px solid var(--border);
+    background: rgba(0,0,0,0.2);
+  }
+
+  .stat {
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .stat strong {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  /* Divider arrow */
+  .divider {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0.2rem 0;
+    color: var(--muted);
+    font-size: 1.2rem;
+  }
+</style>
+</head>
+<body>
+<div class="blob2"></div>
+
+<div class="container">
+  <header>
+    <div class="logo-tag">// utility tool</div>
+    <h1>Base64<br>En/Decoder</h1>
+    <p class="subtitle">encode → decode → copy. fast & local.</p>
+  </header>
+
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="encodeBtn" onclick="setMode('encode')">Encode</button>
+    <button class="mode-btn" id="decodeBtn" onclick="setMode('decode')">Decode</button>
+  </div>
+
+  <div class="card">
+    <div class="card-label">
+      <span id="inputLabel">Plain Text Input</span>
+      <span class="char-count" id="charCount">0 chars</span>
+    </div>
+    <textarea id="inputText" placeholder="Type or paste your text here..." oninput="onInputChange()"></textarea>
+  </div>
+
+  <div class="action-row">
+    <button class="btn btn-danger" onclick="clearAll()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+      Clear
+    </button>
+    <button class="btn btn-paste" id="pasteBtn" onclick="pasteFromClipboard()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+      Paste
+    </button>
+    <button class="btn" onclick="swapIO()" title="Swap input/output">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M7 16V4m0 0L3 8m4-4l4 4"/><path d="M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
+      Swap
+    </button>
+  </div>
+
+  <div class="divider">↓</div>
+
+  <div id="resultArea"></div>
+</div>
+
+<script>
+  let mode = 'encode';
+  let debounceTimer = null;
+
+  function setMode(m) {
+    mode = m;
+    document.getElementById('encodeBtn').classList.toggle('active', m === 'encode');
+    document.getElementById('decodeBtn').classList.toggle('active', m === 'decode');
+    document.getElementById('inputLabel').textContent = m === 'encode' ? 'Plain Text Input' : 'Base64 Input';
+    document.getElementById('inputText').placeholder = m === 'encode'
+      ? 'Type or paste your text here...'
+      : 'Paste Base64 encoded string here...';
+    const val = document.getElementById('inputText').value;
+    if (val.trim()) process();
+    else document.getElementById('resultArea').innerHTML = '';
+  }
+
+  function onInputChange() {
+    updateCount();
+    clearTimeout(debounceTimer);
+    const val = document.getElementById('inputText').value;
+    if (!val.trim()) { document.getElementById('resultArea').innerHTML = ''; return; }
+    debounceTimer = setTimeout(process, 300);
+  }
+
+  function updateCount() {
+    const val = document.getElementById('inputText').value;
+    document.getElementById('charCount').textContent = val.length + ' chars';
+  }
+
+  function ensureOutputCard() {
+    if (document.getElementById('outputCard')) return;
+    document.getElementById('resultArea').innerHTML = `
+      <div class="output-card" id="outputCard">
+        <div class="output-header">
+          <span class="output-label" id="outputLabel">Output</span>
+          <button class="copy-btn" id="copyBtn" onclick="copyToClipboard()">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+            Copy
+          </button>
+        </div>
+        <div class="output-text" id="outputText"></div>
+        <div class="stats">
+          <span class="stat">Input <strong id="statIn">0B</strong></span>
+          <span class="stat">Output <strong id="statOut">0B</strong></span>
+          <span class="stat">Ratio <strong id="statRatio">—</strong></span>
+        </div>
+      </div>`;
+  }
+
+  function process() {
+    const input = document.getElementById('inputText').value;
+    if (!input.trim()) { document.getElementById('resultArea').innerHTML = ''; return; }
+
+    let result, outputLabel, inputBytes, outputBytes;
+
+    try {
+      if (mode === 'encode') {
+        result = btoa(unescape(encodeURIComponent(input)));
+        outputLabel = 'Base64 Encoded Output';
+        inputBytes = new TextEncoder().encode(input).length;
+        outputBytes = result.length;
+      } else {
+        result = decodeURIComponent(escape(atob(input.trim())));
+        outputLabel = 'Decoded Plain Text';
+        inputBytes = input.trim().length;
+        outputBytes = new TextEncoder().encode(result).length;
+      }
+
+      const ratio = (outputBytes / inputBytes).toFixed(2);
+
+      // Render the card shell once, then only update text nodes
+      ensureOutputCard();
+      // Hide any lingering error card
+      const err = document.getElementById('errorCard');
+      if (err) err.remove();
+
+      document.getElementById('outputLabel').textContent = outputLabel;
+      document.getElementById('outputText').textContent = result;
+      document.getElementById('statIn').textContent = inputBytes + 'B';
+      document.getElementById('statOut').textContent = outputBytes + 'B';
+      document.getElementById('statRatio').textContent = ratio + '×';
+
+    } catch (e) {
+      // Only show error for decode mode
+      if (mode === 'decode') {
+        document.getElementById('resultArea').innerHTML = `
+          <div class="error-card" id="errorCard">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            Invalid Base64 string. Please check your input.
+          </div>`;
+      }
+    }
+  }
+
+  function copyToClipboard() {
+    const el = document.getElementById('outputText');
+    if (!el) return;
+    const text = el.textContent;
+
+    const showCopied = () => {
+      const btn = document.getElementById('copyBtn');
+      btn.classList.add('copied');
+      btn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Copied!`;
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg> Copy`;
+      }, 2000);
+    };
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(showCopied).catch(() => fallbackCopy(text, showCopied));
+    } else {
+      fallbackCopy(text, showCopied);
+    }
+  }
+
+  function fallbackCopy(text, callback) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try { document.execCommand('copy'); callback(); }
+    catch (e) { alert('Copy failed. Please select and copy manually.'); }
+    document.body.removeChild(ta);
+  }
+
+  function pasteFromClipboard() {
+    const btn = document.getElementById('pasteBtn');
+
+    const applyText = (text) => {
+      document.getElementById('inputText').value = text;
+      updateCount();
+      process();
+      btn.classList.add('pasted');
+      btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Pasted!`;
+      setTimeout(() => {
+        btn.classList.remove('pasted');
+        btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg> Paste`;
+      }, 2000);
+    };
+
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText().then(applyText).catch(() => {
+        // Fallback: focus textarea and let user paste manually with Ctrl+V
+        const ta = document.getElementById('inputText');
+        ta.focus();
+        ta.placeholder = 'Press Ctrl+V / Cmd+V to paste...';
+        setTimeout(() => {
+          ta.placeholder = mode === 'encode' ? 'Type or paste your text here...' : 'Paste Base64 encoded string here...';
+        }, 3000);
+      });
+    } else {
+      const ta = document.getElementById('inputText');
+      ta.focus();
+    }
+  }
+
+  function clearAll() {
+    document.getElementById('inputText').value = '';
+    document.getElementById('resultArea').innerHTML = '';
+    document.getElementById('charCount').textContent = '0 chars';
+  }
+
+  function swapIO() {
+    const out = document.getElementById('outputText')?.textContent;
+    if (!out) return;
+    document.getElementById('inputText').value = out;
+    updateCount();
+    setMode(mode === 'encode' ? 'decode' : 'encode');
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  // Note: escapeHtml kept for any future use; output now uses .textContent directly
+</script>
+</body>
+</html>
